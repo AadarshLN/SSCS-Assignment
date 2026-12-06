@@ -1,24 +1,42 @@
 [project]
-name = "sscs-assignment"
+name = "python-rekor-monitor-al9581"
 version = "0.1.0"
 description = "CLI tool to verify inclusion and consistency proofs from Sigstore Rekor transparency log"
 authors = [
     {name = "AadarshLN",email = "ln.aadarsh03@gmail.com"}
 ]
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+
 requires-python = ">=3.12"
+
+keywords = ["sigstore", "rekor", "transparency-log", "merkle", "supply-chain"]
+
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Security",
+]
+
 dependencies = [
     "requests (>=2.34.2,<3.0.0)",
     "cryptography (>=50.0.2,<51.0.0)"
 ]
 
+[project.urls]
+Homepage = "https://github.com/AadarshLN/SSCS-Assignment"
+Repository = "https://github.com/AadarshLN/SSCS-Assignment"
+
+[project.scripts]
+rekor-monitor = "python_rekor_monitor.main:main"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.poetry]
-package-mode = false
+packages = [{ include = "python_rekor_monitor", from = "src" }]
 [dependency-groups]
 dev = [
     "ruff (>=0.17.1,<0.18.0)",
@@ -69,7 +87,7 @@ skips = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=. --cov-report=term-missing"
+addopts = "--cov=python_rekor_monitor --cov-report=term-missing"
 
 [tool.coverage.run]
 omit = ["tests/*", "scripts/*", ".venv/*"]

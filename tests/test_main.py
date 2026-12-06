@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from jsonschema import validate
 
-import main
-from merkle_proof import DefaultHasher
+from python_rekor_monitor import main
+from python_rekor_monitor.merkle_proof import DefaultHasher
 from tests.conftest import FakeResponse
 
 TREE_ID = "1193050959916656506"
