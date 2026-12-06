@@ -5,3 +5,8 @@ __pycache__/
 part2-outputs/
 part2-outputs.zip
 checkpoint.json
+dist/
+new-venv/
+.venv/
+.coverage
+fake.md
