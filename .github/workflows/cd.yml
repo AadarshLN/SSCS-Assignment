@@ -1,0 +1,98 @@
+name: CD
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, SBOM, attest and release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # create the GitHub Release and upload assets
+      id-token: write          # OIDC token for Sigstore signing
+      attestations: write      # store attestations on GitHub
+      artifact-metadata: write # artifact storage record for attestations
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Poetry
+        run: pipx install poetry==2.4.3
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: poetry
+
+      - name: Check tag matches pyproject version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="$(poetry version --short)"
+          echo "pyproject version: $VERSION, tag: $TAG"
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match pyproject.toml version v$VERSION"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: poetry install --no-interaction
+
+      - name: Build package (poetry)
+        run: poetry build
+
+      - name: Generate SBOM (cyclonedx-py)
+        run: |
+          # Install only the built wheel into a clean venv so the SBOM
+          # lists exactly what ships, not our dev tools.
+          python -m venv /tmp/release-env
+          /tmp/release-env/bin/pip install dist/*.whl
+          /tmp/release-env/bin/python -m pip uninstall -y pip
+          poetry run cyclonedx-py environment \
+            --of JSON \
+            -o "sbom.cdx.json" \
+            /tmp/release-env/bin/python
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "dist/*"
+
+      - name: Attest SBOM
+        id: attest-sbom
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: "dist/*"
+          sbom-path: "sbom.cdx.json"
+
+      - name: Collect attestation bundle
+        env:
+          BUNDLE: ${{ steps.attest-sbom.outputs.bundle-path }}
+        run: cp "$BUNDLE" sbom-attestation.intoto.jsonl
+
+      - name: Upload build, SBOM and attestation as workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.ref_name }}
+          path: |
+            dist/*
+            sbom.cdx.json
+            sbom-attestation.intoto.jsonl
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*
+            sbom.cdx.json
+            sbom-attestation.intoto.jsonl
